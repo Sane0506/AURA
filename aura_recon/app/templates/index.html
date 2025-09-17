@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IVS Recon</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>IVS Recon</h1>
+        <div class="scan-section">
+            <h2>Scan Target</h2>
+            <form id="scan-form" action="/scan" method="post">
+                <input type="text" id="target" name="target" placeholder="Enter IP or URL">
+                <button type="submit">Scan</button>
+            </form>
+        </div>
+        <div class="chat-section">
+            <h2>Chat with Mistral</h2>
+            <div id="chat-history"></div>
+            <form id="chat-form">
+                <input type="text" id="chat-input" placeholder="Ask a question...">
+                <button type="submit">Send</button>
+            </form>
+        </div>
+    </div>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            $('#chat-form').submit(function(e) {
+                e.preventDefault();
+                var message = $('#chat-input').val();
+                $('#chat-history').append('<p><strong>You:</strong> ' + message + '</p>');
+                $.ajax({
+                    type: 'POST',
+                    url: '/chat',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ message: message }),
+                    success: function(response) {
+                        $('#chat-history').append('<p><strong>Mistral:</strong> ' + response + '</p>');
+                        $('#chat-input').val('');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
