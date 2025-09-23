@@ -1,4 +1,5 @@
-from flask import render_template, request, make_response, jsonify
+from flask import render_template, request, make_response, jsonify, redirect, url_for
+import threading
 from app import app
 from app.utils.nmap_scanner import run_nmap_scan
 from app.utils.nikto_scanner import run_nikto_scan
@@ -7,6 +8,7 @@ from fpdf import FPDF
 import ollama
 import csv
 from io import StringIO
+from app.database import add_scan, update_scan, get_scans, get_scan_by_id
 
 def create_pdf_table(pdf, header, data):
     with pdf.table() as table:
@@ -21,7 +23,22 @@ def create_pdf_table(pdf, header, data):
             for item in data_row:
                 row.cell(item)
 
-def generate_pdf_report(target, nmap_results, nikto_results):
+def get_ai_analysis(scan_results):
+    prompt = f"""Analyze the following scan results and provide a summary of vulnerabilities, potential CVEs, and recommended prevention measures.
+
+{scan_results}
+
+Provide the output in a structured format."""
+    try:
+        response = ollama.chat(
+            model='mistral',
+            messages=[{'role': 'user', 'content': prompt}]
+        )
+        return response['message']['content']
+    except Exception as e:
+        return f"Error getting AI analysis: {e}"
+
+def generate_pdf_report(target, nmap_results, nikto_results, ai_analysis=""):
     try:
         pdf = FPDF(orientation='L') # Landscape orientation
         pdf.add_page()
@@ -68,6 +85,14 @@ def generate_pdf_report(target, nmap_results, nikto_results):
         else:
             pdf.multi_cell(0, 10, txt="No Nikto results.")
 
+        # AI Analysis
+        if ai_analysis:
+            pdf.ln(10)
+            pdf.set_font("Arial", "B", 12)
+            pdf.cell(0, 10, txt="AI Analysis", ln=True, align='L')
+            pdf.set_font("Arial", size=10)
+            pdf.multi_cell(0, 10, txt=ai_analysis)
+
         response = make_response(bytes(pdf.output()))
         response.headers.set('Content-Disposition', 'inline', filename=f'IVS_Recon_Report_{target}.pdf')
         response.headers.set('Content-Type', 'application/pdf')
@@ -75,17 +100,44 @@ def generate_pdf_report(target, nmap_results, nikto_results):
     except Exception as e:
         return f"Error generating PDF: {e}"
 
+def run_scan_in_background(target, scan_id, app_context):
+    with app_context:
+        nmap_results = run_nmap_scan(target)
+        nikto_results = run_nikto_scan(target)
+
+        combined_results = f"Nmap Results:\n{nmap_results}\n\nNikto Results:\n{nikto_results}"
+        ai_analysis = get_ai_analysis(combined_results)
+
+        update_scan(scan_id, nmap_results, nikto_results, ai_analysis)
+
 @app.route('/')
 def index():
     return render_template('index.html')
 
+@app.route('/history')
+def history():
+    scans = get_scans()
+    return render_template('history.html', scans=scans)
+
 @app.route('/scan', methods=['POST'])
 def scan():
     target = request.form['target']
-    nmap_results = run_nmap_scan(target)
-    nikto_results = run_nikto_scan(target)
+    
+    scan_id = add_scan(target)
 
-    return generate_pdf_report(target, nmap_results, nikto_results)
+    app_context = app.app_context()
+    scan_thread = threading.Thread(target=run_scan_in_background, args=(target, scan_id, app_context))
+    scan_thread.start()
+
+    return redirect(url_for('history'))
+
+@app.route('/download/<int:scan_id>')
+def download_report(scan_id):
+    scan = get_scan_by_id(scan_id)
+    # scan columns: id(0), target(1), nmap_data(2), nikto_data(3), ai_analysis(4), status(5), timestamp(6)
+    if scan and scan[5] == 'completed':
+        return generate_pdf_report(scan[1], scan[2], scan[3], scan[4])
+    return "Scan not found or still in progress", 404
 
 @app.route('/chat', methods=['POST'])
 def chat():

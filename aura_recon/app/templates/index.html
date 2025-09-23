@@ -7,11 +7,18 @@
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+    <header>
+        <div class="logo">IVS Recon</div>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/history">History</a>
+        </nav>
+    </header>
     <div class="container">
         <h1>IVS Recon</h1>
         <div class="scan-section">
             <h2>Scan Target</h2>
-            <form id="scan-form" action="/scan" method="post">
+            <form id="scan-form" action="/scan" method="post" target="_blank">
                 <input type="text" id="target" name="target" placeholder="Enter IP or URL">
                 <button type="submit">Scan</button>
             </form>

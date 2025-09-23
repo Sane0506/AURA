@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan History - IVS Recon</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <div class="logo">IVS Recon</div>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/history">History</a>
+        </nav>
+    </header>
+    <div class="container">
+        <div class="history-section">
+            <h2>Scan History</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Target</th>
+                        <th>Timestamp</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for scan in scans %}
+                    <tr>
+                        <td>{{ scan[0] }}</td>
+                        <td>{{ scan[1] }}</td>
+                        <td>{{ scan[6] }}</td>
+                        <td>{{ scan[5] }}</td>
+                        <td>
+                            {% if scan[5] == 'completed' %}
+                                <a href="/download/{{ scan[0] }}" class="btn-download">Download PDF</a>
+                            {% else %}
+                                In Progress...
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

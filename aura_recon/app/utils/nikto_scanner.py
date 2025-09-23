@@ -2,7 +2,6 @@
 import subprocess
 import os
 from urllib.parse import urlparse
-from app.database import add_nikto_scan
 
 def run_nikto_scan(target):
     """
@@ -29,7 +28,6 @@ def run_nikto_scan(target):
         with open(output_file, "r") as f:
             results = f.read()
         
-        add_nikto_scan(target, results)
         return results
     except FileNotFoundError:
         return {"error": "Perl not found. Please make sure it is installed and in your PATH."}
